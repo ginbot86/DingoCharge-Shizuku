@@ -86,11 +86,13 @@ Version history:
        Fixed corner case that would cause low termination currents to not trigger a termination and cause a safety timer timeout (2026-04-12).
        Added retry support to the initial PPS request (2026-12-12).
        Improved compatibility with PD3.1 EPR-capable hardware (2026-12-25).
-       Refactored the configuration checker for better readability and maintainability (2026-12-25).]]
+       Refactored the configuration checker for better readability and maintainability (2026-12-25).
+1.9.1: Fixed issue where a 5A charge current causes a configuration check failure (2026-12-26).
+       Added more intuitive labels to the configuration checker (2026-12-26).]]
 
 scriptVerMajor = 1
 scriptVerMinor = 9
-scriptPatchVer = 0
+scriptPatchVer = 1
 
 function main() -- Main program code is now stored in its own file as of version 1.8.0
   -- Initialization code is now stored in its own file in the "DC4S/lib" subfolder as of version 1.9.0

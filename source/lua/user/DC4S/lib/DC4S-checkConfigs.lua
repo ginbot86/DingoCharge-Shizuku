@@ -14,12 +14,21 @@ Version history:
        Added string reformatting to improve error message handling (2026-02-07).
        Added checks for post-termination overvoltage clamp (2026-02-11).
        Added checks for data log flushing (2026-02-16).
-       Refactored configuration checker to cut down redundant code (2026-12-25).]]
+       Refactored configuration checker to cut down redundant code (2026-12-25).
+1.9.1: Fixed issue where a 5A charge current causes a configuration check failure (2026-12-26).
+       Added "INCLUSIVE", "EXCLUSIVE", and "DONTCARE" as labels for easier readability (2026-12-26).]]
 
 function checkConfigs()
   local returnStatus = false
   local errorString = "No error?!" -- this should never be displayed
   local errorDisplayTime = 5000
+  local EXCLUSIVE = false
+  local INCLUSIVE = true
+  local DONTCARE = nil -- technically doesn't do anything but it's more readable this way
+  
+  -- #####################
+  -- #  helper routines  #
+  -- #####################
   
   -- friendly (variable) names should be kept at 19 characters or less to fit on one display line in screen.popYesOrNo() dialogs
   
@@ -62,9 +71,9 @@ function checkConfigs()
       error(string.format("Invalid upper bound (%s != number or nil)", type(upperBound)), 2)
     elseif type(lowerBound) == "number" and type(upperBound) == "number" and lowerBound > upperBound then
       error(string.format("Invalid bounds: lower > upper bound (%.3f%s > %.3f%s)", lowerBound, unit, upperBound, unit), 2)
-    elseif type(isLowerBoundInclusive) ~= "boolean" then
+    elseif type(isLowerBoundInclusive) ~= "boolean" and lowerBound ~= nil then
       error(string.format("Invalid lower bound inclusivity: %s != boolean", type(isLowerBoundInclusive)), 2)
-    elseif type(isUpperBoundInclusive) ~= "boolean" then
+    elseif type(isUpperBoundInclusive) ~= "boolean" and upperBound ~= nil then
       error(string.format("Invalid upper bound inclusivity: %s != boolean", type(isUpperBoundInclusive)), 2)
     elseif type(friendlyName) ~= "string" then
       error(string.format("Invalid friendly name: %s != string", type(friendlyName)), 2)
@@ -83,7 +92,7 @@ function checkConfigs()
       return false, string.format("Invalid data type!\n%s\n%s != number", friendlyName, type(variable))
     else
       message = "Out of bounds:\n" .. friendlyName .. " \n"
-      if lowerBound ~= nil then -- if the bound is nil (therefore ignoring that check), then the inclusivity setting is ignored but must still be a boolean...? eh, whatever >.>
+      if lowerBound ~= nil then
         if isLowerBoundInclusive and variable < lowerBound then
           return false, message .. string.format("%.3f%s < %.3f%s", variable, unit, lowerBound, unit)
         elseif not isLowerBoundInclusive and variable <= lowerBound then
@@ -126,62 +135,66 @@ function checkConfigs()
     return false
   end
   
+  -- ############
+  -- #  checks  #
+  -- ############
+  
   local function checkChargeCurrent()
-    return verifyBounds(settings.chargeCurrent, "charging current", "A", 0, false, 5, false)
+    return verifyBounds(settings.chargeCurrent, "charging current", "A", 0, EXCLUSIVE, 5, INCLUSIVE)
   end
   
   local function checkCellCount()
-    return verifyBounds(settings.numCells, "cell count", "S", 0, false, 8, true)
+    return verifyBounds(settings.numCells, "cell count", "S", 0, EXCLUSIVE, 8, INCLUSIVE)
   end
   
   local function checkTermRate()
-    return verifyBounds(settings.termCRate, "termination rate", "C", 0, true, 1, true)
+    return verifyBounds(settings.termCRate, "termination rate", "C", 0, INCLUSIVE, 1, INCLUSIVE)
   end
   
   local function checkChargeVoltage()
-    return verifyBounds(settings.voltsPerCell, "charge voltage", "V", 0, false, nil, false)
+    return verifyBounds(settings.voltsPerCell, "charge voltage", "V", 0, EXCLUSIVE, DONTCARE, DONTCARE)
   end
   
   local function checkPrechargeVoltage()
-    return verifyBounds(settings.voltsPerCellPrecharge, "precharge voltage", "V", 0, false, settings.voltsPerCell, false)
+    return verifyBounds(settings.voltsPerCellPrecharge, "precharge voltage", "V", 0, EXCLUSIVE, settings.voltsPerCell, EXCLUSIVE)
   end
   
   local function checkPrechargeRate()
-    return verifyBounds(settings.prechargeCRate, "precharge rate", "C", 0, false, 1, false)
+    return verifyBounds(settings.prechargeCRate, "precharge rate", "C", 0, EXCLUSIVE, 1, EXCLUSIVE)
   end
   
   local function checkPrechargeDeadband()
-    return verifyBounds(settings.pcDeadband, "precharge deadband", "A", 0, true, 1, false)
+    return verifyBounds(settings.pcDeadband, "precharge deadband", "A", 0, INCLUSIVE, 1, EXCLUSIVE)
   end
   
   local function checkCcDeadband()
-    return verifyBounds(settings.ccDeadband, "CC mode deadband", "A", 0, true, 1, false)
+    return verifyBounds(settings.ccDeadband, "CC mode deadband", "A", 0, INCLUSIVE, 1, EXCLUSIVE)
   end
   
   local function checkCvDeadband()
-    return verifyBounds(settings.cvDeadband, "CV mode deadband", "V", 0, true, 1, false)
+    return verifyBounds(settings.cvDeadband, "CV mode deadband", "V", 0, INCLUSIVE, 1, EXCLUSIVE)
   end
   
   local function checkTermDeadband()
-    return verifyBounds(settings.tcDeadband, "chg. term deadband", "A", 0, true, 1, false)
+    return verifyBounds(settings.tcDeadband, "chg. term deadband", "A", 0, INCLUSIVE, 1, EXCLUSIVE)
   end
   
   local function checkCableResistance()
-    return verifyBounds(settings.cableResistance, "cable resistance", "R", 0, true, 1, false) -- larger UI font does not have the ohm glyph
+    return verifyBounds(settings.cableResistance, "cable resistance", "R", 0, INCLUSIVE, 1, EXCLUSIVE) -- larger UI font does not have the ohm glyph
   end
   
   local function checkCcFallbackRate()
-    return verifyBounds(settings.ccFallbackRate, "CC fallback rate", "C", 1, true, 2, false)
+    return verifyBounds(settings.ccFallbackRate, "CC fallback rate", "C", 1, INCLUSIVE, 2, EXCLUSIVE)
   end
   
   local function checkTempThresholds()
     local result, message
     
-    result, message = verifyBounds(settings.overtemperatureThresholdC, "overtemp threshold", "\1", 25, true, 100, true)
+    result, message = verifyBounds(settings.overtemperatureThresholdC, "overtemp threshold", "\1", 25, INCLUSIVE, 100, INCLUSIVE) -- "\1" is degrees C in Shizuku UI font
     if not result then
       return result, message
     end
-    result, message = verifyBounds(settings.undertemperatureThresholdC, "undertemp threshold", "\1", -50, true, 20, true)
+    result, message = verifyBounds(settings.undertemperatureThresholdC, "undertemp threshold", "\1", -50, INCLUSIVE, 20, INCLUSIVE)
     if not result then
       return result, message
     end
@@ -193,11 +206,11 @@ function checkConfigs()
   end
   
   local function checkWaitForBattery()
-    return verifyBounds(settings.waitForBatteryTimeout, "battery timeout", "s", 0, true, nil, false)
+    return verifyBounds(settings.waitForBatteryTimeout, "battery timeout", "s", 0, INCLUSIVE, DONTCARE, DONTCARE)
   end
   
   local function checkDataLogInterval()
-    return verifyBounds(settings.dataLogInterval, "data log interval", "s", 0, true, nil, false)
+    return verifyBounds(settings.dataLogInterval, "data log interval", "s", 0, INCLUSIVE, DONTCARE, DONTCARE)
   end
   
   local function checkDataLogFileName()
@@ -205,7 +218,7 @@ function checkConfigs()
   end
   
   local function checkLogFlushInterval()
-    return verifyBounds(settings.logFlushInterval, "log flush interval", "s", 0, true, nil, false)
+    return verifyBounds(settings.logFlushInterval, "log flush interval", "s", 0, INCLUSIVE, DONTCARE, DONTCARE)
   end
   
   local function checkSettingsDumpFileName()
@@ -213,7 +226,7 @@ function checkConfigs()
   end
   
   local function checkOvervoltageClamp()
-    return verifyBounds(settings.clampVpc, "post-term OV clamp", "V", 0, true, 0.1, true)
+    return verifyBounds(settings.clampVpc, "post-term OV clamp", "V", 0, INCLUSIVE, 0.1, INCLUSIVE)
   end
   
   -- This function can only display one error at a time; the first matching error in the list will be displayed
