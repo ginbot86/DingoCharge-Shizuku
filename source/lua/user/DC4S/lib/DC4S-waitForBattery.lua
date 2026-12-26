@@ -4,16 +4,26 @@ https://github.com/ginbot86/DingoCharge-Shizuku January 10, 2026.
 Version history:
 1.7.0: Fixed issue where "Ready to charge. Plug in battery now" modal dialog could cause a PD timeout if the dialog is not acknowledged in time (2026-01-10).
        Replaced aforementioned modal dialog with an interstitial "Ready to charge" screen that maintains PD requests until battery connection is detected, or automatic timeout to enter the charge session (2026-01-10).
-1.8.0: Tweaked how the battery timeout mechanism does its timekeeping (2026-01-29).]]
+1.8.0: Tweaked how the battery timeout mechanism does its timekeeping (2026-01-29).
+1.9.0: Moved the ready/notification sound into the wait-for-battery helper (2026-02-01).
+       Moved all user settings into a table for better organization (2026-02-08).
+       Removed forced framebuffer flushing from UI renderer (2026-02-08).
+       Added helper function to simplify timestamp formatting (hh:mm:ss) (2026-02-08).
+       Added interstitial "Starting charge..." line to the statusbar when the function exits (2026-02-16).]]
 
 function waitForBattery(targetVoltage)
   local batteryWaitTimerStart = sys.gTick() / 1000
   local batteryWaitTimerNow = sys.gTick() / 1000
   local returnStatus = true
   
-  while (meter.readCurrent() < (pcDeadband / 2)) and ((batteryWaitTimerNow - batteryWaitTimerStart) < waitForBatteryTimeout) do -- use half of precharge deadband for highest sensitivity. timeout may occur if a BMS is currently in undervoltage lockout; starting charge will wake the BMS up once Vbus > Vbat
+  -- notify the user that we're ready for battery connection
+  if settings.isSystemSoundsEnabled then
+    buzzer.system(sysSound.hint)
+  end
+
+  repeat -- show at least one frame of the interstitial screen even if wait-for-battery is disabled
     if (pdSink.request(bestPdo, targetVoltage, maxCurrent) ~= pdSink.OK) then -- the user most likely unplugged the adapter or turned the PD COM switch off; use this to bail out of the loop
-      if isSystemSoundsEnabled then
+      if settings.isSystemSoundsEnabled then
         buzzer.system(sysSound.alarm)
       end
       screen.clear()
@@ -32,36 +42,35 @@ function waitForBattery(targetVoltage)
     screen.drawRect(94, 3, 159, 58, color.grey)
     screen.showString(97, 0, "-Chg. Set", font.f0508, color.grey) -- preceding hyphen creates 1 pixel space between border and title text on left
     if (((batteryWaitTimerNow - batteryWaitTimerStart) % 10) < 5) then -- alternate between showing precharge voltage and current
-      screen.showString(103, 9, string.format("PC %0.3fA", prechargeCRate * chargeCurrent), font.f1212, color.grey)
+      screen.showString(103, 9, string.format("PC %0.3fA", settings.prechargeCRate * settings.chargeCurrent), font.f1212, color.grey)
     else
-      if ((voltsPerCellPrecharge * numCells) < 10) then
-        screen.showString(103, 9, string.format("PV %0.3fV", voltsPerCellPrecharge * numCells), font.f1212, color.grey)
+      if ((settings.voltsPerCellPrecharge * settings.numCells) < 10) then
+        screen.showString(103, 9, string.format("PV %0.3fV", settings.voltsPerCellPrecharge * settings.numCells), font.f1212, color.grey)
       else
-        screen.showString(103, 9, string.format("PV %0.2fV", voltsPerCellPrecharge * numCells), font.f1212, color.grey)
+        screen.showString(103, 9, string.format("PV %0.2fV", settings.voltsPerCellPrecharge * settings.numCells), font.f1212, color.grey)
       end
     end
-    screen.showString(103, 21, string.format("CC %0.3fA", chargeCurrent), font.f1212, color.grey)
-    if ((voltsPerCell * numCells) < 10) then
-      screen.showString(103, 33, string.format("CV %0.3fV", voltsPerCell * numCells), font.f1212, color.grey)
+    screen.showString(103, 21, string.format("CC %0.3fA", settings.chargeCurrent), font.f1212, color.grey)
+    if ((settings.voltsPerCell * settings.numCells) < 10) then
+      screen.showString(103, 33, string.format("CV %0.3fV", settings.voltsPerCell * settings.numCells), font.f1212, color.grey)
     else
-      screen.showString(103, 33, string.format("CV %0.2fV", voltsPerCell * numCells), font.f1212, color.grey)
+      screen.showString(103, 33, string.format("CV %0.2fV", settings.voltsPerCell * settings.numCells), font.f1212, color.grey)
     end
-    screen.showString(103, 45, string.format("TC %0.3fA", termCRate * chargeCurrent), font.f1212, color.grey)
+    screen.showString(103, 45, string.format("TC %0.3fA", settings.termCRate * settings.chargeCurrent), font.f1212, color.grey)
 
     -- misc info (session timer, PD request voltage, tester temperature)
     screen.drawRect(94, 70, 159, 114, color.grey)
     screen.showString(97, 67, "-MiscInfo", font.f0508, color.grey)
-    screen.showString(97, 76, string.format("-%02.0f:%02.0f:%02.0f", math.floor((waitForBatteryTimeout - (batteryWaitTimerNow - batteryWaitTimerStart)) / 3600), math.floor(((waitForBatteryTimeout - (batteryWaitTimerNow - batteryWaitTimerStart)) % 3600) / 60), math.floor((waitForBatteryTimeout - (batteryWaitTimerNow - batteryWaitTimerStart)) % 60)), font.f1212, color.grey) -- format timer seconds to hh:mm:ss. negative value denotes pending timeout before charge starts anyway
-
+    screen.showString(97, 76, "-" .. formatDuration(settings.waitForBatteryTimeout - (batteryWaitTimerNow - batteryWaitTimerStart)), font.f1212, color.grey)
     screen.showString(103, 88, string.format("%0.2fVpd", targetVoltage), font.f1212, color.grey)
-    if isTempDisplayF then
-      if isExternalTemperatureEnabled then
+    if settings.isTempDisplayF then
+      if settings.isExternalTemperatureEnabled then
         screen.showString(97, 101, string.format("%+0.2f\2ex", (readExternalTemperatureCelsius() * 1.8) + 32), font.f1212, color.grey)
       else
         screen.showString(97, 101, string.format("%+0.2f\2in", (sys.gBoardTempK() * 1.8) + 32), font.f1212, color.grey)
       end
     else
-      if isExternalTemperatureEnabled then
+      if settings.isExternalTemperatureEnabled then
         screen.showString(97, 101, string.format("%+0.2f\1ex", readExternalTemperatureCelsius()), font.f1212, color.grey)
       else  
         screen.showString(97, 101, string.format("%+0.2f\1in", sys.gBoardTempK()), font.f1212, color.grey) -- it's actually in Celsius, not Kelvin (or "kevin" according to the API docs)
@@ -74,16 +83,19 @@ function waitForBattery(targetVoltage)
       printStatusbar("Plug in battery now", color.lightGreen, color.lightGreen)
     end
     
-    if sys.gFreeHeap() < aggressiveGcThreshold then -- newer memory optimizations in DingoCharge means this probably will never need to activate, but better safe than sorry
+    if sys.gFreeHeap() < settings.aggressiveGcThreshold then
       collectgarbage("collect")
     end
     
     -- flush updated framebuffer contents to screen
-    screen.forceUpdate()
-    delay.ms(refreshInterval) -- if refreshInterval is set to, e.g. 1 second, then the PD request rate will also be limited to the display rate. not a huge deal since we're not in regulation yet, just keeping PPS alive (max 10 seconds between requests)
+    delay.ms(settings.refreshInterval) -- if refreshInterval is set to, e.g. 1 second, then the PD request rate will also be limited to the display rate. not a huge deal since we're not in regulation yet, just keeping PPS alive (max 10 seconds between requests)
     batteryWaitTimerNow = sys.gTick() / 1000
+  until (meter.readCurrent() > (settings.pcDeadband / 2)) or ((batteryWaitTimerNow - batteryWaitTimerStart) >= settings.waitForBatteryTimeout) -- use half of precharge deadband for highest sensitivity. timeout may occur if a BMS is currently in undervoltage lockout; starting charge will wake the BMS up once Vbus > Vbat
+  
+  if returnStatus then
+    printStatusbar("Starting charge...", color.lightGreen, color.lightGreen)
+    screen.forceUpdate() -- data logging setup and other initialization steps may induce a pause between this screen and the main charge UI, so ensure that the screen is updated before those steps begin
   end
-
   batteryWaitTimerStart = nil
   batteryWaitTimerNow = nil
   waitForBattery = nil

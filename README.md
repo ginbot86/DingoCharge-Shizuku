@@ -1,6 +1,6 @@
 # DingoCharge for Shizuku: Comprehensive, Instrument-Level Software-Defined Battery Charging
 
-*Version 1.8.1*
+*Version 1.9.0*
 
 DingoCharge for Shizuku, simply referred to DingoCharge or DC4S hereafter, is a Lua application (implemented as a set of modular scripts) that runs on the [YK-Lab Shizuku USB-C tester/multimeter](https://yk-lab.org:666/shizuku/manual/software/manual-pc-en-us/content.html), allowing it to become a highly customizable battery charger when connected to a compatible USB-C Power Delivery (PD) adapter that supports PPS (Programmable Power Supply) functionality. This tester is available under various names, like the YK-Lab YK001, AVHzY CT-3, Power-Z KT002, ATORCH UT18, or the Helpers Lab XB001A.
 
@@ -22,8 +22,10 @@ DingoCharge is meant for people with existing electronics/battery knowledge (hob
 ## Why use DingoCharge over a standalone charger?
 DingoCharge takes advantage of existing features in hardware that you already purchased (the USB tester, USB-C to USB-C cable(s), and your USB-C PD adapter(s)). With a little bit of extra hardware (USB-C or USB-A plug to the various connections you may need to hook up the battery), you have a highly flexible battery charger for your projects.
 
+Since version 1.9.0, DingoCharge also creates a data log of the charge session on the Shizuku storage at `/DC4S-DataLog.csv`. Mount the storage as shown in the *Installing DingoCharge* section of this README, and open the log file with a text or spreadsheet editor of your choosing.
+
 ## Extra hardware required
-The only extra hardware required is a USB power cable that connects the VBUS and ground pins to your battery, and a microUSB cable to an external 5 volt USB power source, and the battery you want to charge (currently only lithium-ion/lithium iron phosphate batteries with a 1S to 5S (2S to 4S recommended) configuration are officially supported, with experimental support for 2S-8S lithium-titanate chemistries added but untested). Examples include USB-A to 5.5x2.1mm barrel jacks, XT30/XT60, Deans, SAE, Anderson Powerpole connectors, or alligator clips. If your PD adapter supports PPS with more than 3 amps of current, you will need a suitably rated 5 amp/100 watt USB-C to USB-C cable to connect the tester to the adapter.
+The only extra hardware required is a USB power cable that connects the VBUS and ground pins to your battery, and a microUSB cable to an external 5 volt USB power source, and the battery you want to charge (currently only lithium-ion/lithium iron phosphate batteries with a 1S to 5S (2S to 4S recommended) configuration are officially supported, with experimental support for 2S-8S lithium-titanate chemistries added but untested). Examples include USB-A to 5.5x2.1mm barrel jacks, XT30/XT60, Deans, SAE, Anderson Powerpole connectors, or alligator clips. If your PD adapter supports PPS with more than 3 amps of current, you will need a suitably rated 5 amp/100 watt USB-C to USB-C cable to connect the tester to the adapter. PD adapters that support PD3.1 and AVS (Adjustable Voltage Supply) functionality alongside an EPR (Extended Power Range) 240 watt cable may cause PD request timeouts, as AVS has 1 second timeouts whereas PPS has 10, but many adapters will use a 1 second timeout period in PPS mode. Compatibility with these adapters was improved in version 1.9.0 but not all adapters will fully cooperate; use a normal 60 or 100 watt cable with such adapters if timeout problems persist.
 
 Since version 1.3.0, DingoCharge supports use of linear analog temperature sensors whose outputs range from 0 to 3.3 volts on the D+ pin (for example, the TMP35/LM35, TMP36/LM50, TMP37, LM135/LM235/LM335). Thermal protections are disabled unless the `Ext Temp Sensor` option is turned on in the `Advanced...` menu or in the user defaults file.
 
@@ -37,7 +39,7 @@ The program is split into:
 1. Main program (launcher and error/crash handler)
 2. Application code, configuration menus, and other libraries
 3. User preferences/defaults (provided as an editable Lua source file)
-4. Development tools (.lua to .lc converters to compile Lua source into bytecode to conserve memory, and a colour palette demo)
+4. Development tools (on-device .lua to .lc Lua bytecode compiler, and a colour palette demo)
 
 Only the first three components are mandatory for the program to function correctly. The menu libraries and user preferences/defaults are kept in a subdirectory beneath the main program so that the Shizuku operating system will not list them as executable scripts/programs.
 
@@ -58,29 +60,7 @@ To install DingoCharge onto your tester:
 		                - `DC4S-main.lc`
 		                - `DC4S-advancedMenu.lc`
 		                - `DC4S-cfgAggressiveGc.lc`
-		                - `DC4S-cfgCableRes.lc`
-		                - `DC4S-cfgCcFallbackRate.lc`
-		                - `DC4S-cfgCells.lc`
-		                - `DC4S-cfgCRate.lc`
-		                - `DC4S-cfgCurr.lc`
-		                - `DC4S-cfgDeadband.lc`
-		                - `DC4S-cfgDeadbandEntry.lc`
-		                - `DC4S-cfgExtTemp.lc`
-		                - `DC4S-cfgPChgCRate.lc`
-		                - `DC4S-cfgPChgVpc.lc`
-		                - `DC4S-cfgPreChg.lc`
-		                - `DC4S-cfgRefreshRate.lc`
-		                - `DC4S-cfgSounds.lc`
-		                - `DC4S-cfgTempDisplay.lc`
-		                - `DC4S-cfgTimeLimit.lc`
-		                - `DC4S-cfgVpc.lc`
-		                - `DC4S-cfgWaitForBattery.lc`
-		                - `DC4S-chargerSetup.lc`
-		                - `DC4S-checkConfigs.lc`
-		                - `DC4S-libUtils.lc`
-		                - `DC4S-startCharging.lc`
-		                - `DC4S-testCompatibility.lc`
-		                - `DC4S-waitForBattery.lc`
+		                - `... etc ...`
 5. Wait a few seconds to allow the files to copy over.
 5. Hold down the left key on the tester until a menu pops up again.
    - Scroll down to select the `Unmount USB Mass Storage` option. The tester should display `USB MSC Umounted`.

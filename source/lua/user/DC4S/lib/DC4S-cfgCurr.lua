@@ -5,14 +5,15 @@ Version history:
 1.4.0: Split off monolithic menu library functions into individual files (2022-12-15).
 1.5.0: Changed the low-current deadband threshold to activate if charge current is less than the threshold instead of less than/equal to (2023-01-01).
        Fixed issue where configuration menu libraries remain resident in memory even when no longer needed (2023-01-21).
-1.6.0: Changed header to point directly to official GitHub repository (2023-12-15).]]
+1.6.0: Changed header to point directly to official GitHub repository (2023-12-15).
+1.9.0: Moved all user settings into a table for better organization (2026-02-06).]]
 
 -- TODO: reduce the redundant code in these menus...
 function cfgCurr()
   screen.clear()
-  local currSel = screen.popMenu({string.format("Keep Current (%0.3fA)",chargeCurrent),"Set Charge Current..."})
+  local currSel = screen.popMenu({string.format("Keep Current (%0.3fA)",settings.chargeCurrent),"Set Charge Current..."})
   screen.clear()
-  local tmpCurr = chargeCurrent
+  local tmpCurr = settings.chargeCurrent
   if currSel == 1 then
     -- Integer
     tmpCurr = screen.popMenu({"0.xxxA","1.xxxA","2.xxxA","3.xxxA","4.xxxA","5.xxxA"})
@@ -23,13 +24,13 @@ function cfgCurr()
     -- Thousandths
     tmpCurr = tmpCurr + (0.001 * screen.popMenu({string.format("%0.3fA",tmpCurr),string.format("%0.3fA",tmpCurr + 0.001),string.format("%0.3fA",tmpCurr + 0.002),string.format("%0.3fA",tmpCurr + 0.003),string.format("%0.3fA",tmpCurr + 0.004),string.format("%0.3fA",tmpCurr + 0.005),string.format("%0.3fA",tmpCurr + 0.006),string.format("%0.3fA",tmpCurr + 0.007),string.format("%0.3fA",tmpCurr + 0.008),string.format("%0.3fA",tmpCurr + 0.009)}))   
   end
-  chargeCurrent = tmpCurr
-  if (chargeCurrent < ccDeadbandThreshold) then -- smaller deadband for lower charge currents
-    ccDeadband = ccDeadbandLow
+  settings.chargeCurrent = tmpCurr
+  if (settings.chargeCurrent < settings.ccDeadbandThreshold) then -- smaller deadband for lower charge currents
+    settings.ccDeadband = settings.ccDeadbandLow
   else
-    ccDeadband = ccDeadbandNormal
+    settings.ccDeadband = settings.ccDeadbandNormal
   end
-  screen.popHint(string.format("%0.3fA", chargeCurrent), 1000)
+  screen.popHint(string.format("%0.3fA", settings.chargeCurrent), 1000)
   -- discard temporary variables
   currSel = nil
   tmpCurr = nil
