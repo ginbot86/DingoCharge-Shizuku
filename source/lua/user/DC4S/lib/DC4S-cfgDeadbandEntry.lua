@@ -5,7 +5,8 @@ Version history:
 1.4.0: Split off monolithic menu library functions into individual files (2022-12-15).
 1.5.0: Changed the low-current deadband threshold to activate if charge current is less than the threshold instead of less than/equal to (2023-01-01).
 1.5.0: Fixed issue where configuration menu libraries remain resident in memory even when no longer needed (2023-01-21).
-1.6.0: Changed header to point directly to official GitHub repository (2023-12-15).]]
+1.6.0: Changed header to point directly to official GitHub repository (2023-12-15).
+1.9.0: Moved all user settings into a table for better organization (2026-02-06).]]
 
 function cfgDeadbandEntry(varSel)
   local varValue = 0
@@ -13,27 +14,27 @@ function cfgDeadbandEntry(varSel)
   local varType = " "
   screen.clear()
   if (varSel == 1) then -- precharge
-    varValue = pcDeadband
+    varValue = settings.pcDeadband
     varUnit = "A"
     varType = "Precharge Dband"
   elseif (varSel == 2) then -- constant current normal
-    varValue = ccDeadbandNormal
+    varValue = settings.ccDeadbandNormal
     varUnit = "A"
     varType = "CC Norm Dband"  
   elseif (varSel == 3) then -- constant current low
-    varValue = ccDeadband
+    varValue = settings.ccDeadband
     varUnit = "A"
     varType = "CC Low Dband"
   elseif (varSel == 4) then -- constant current normal/low decision threshold
-    varValue = ccDeadbandThreshold
+    varValue = settings.ccDeadbandThreshold
     varUnit = "A"
     varType = "CC Low Thresh"
   elseif (varSel == 5) then -- constant voltage
-    varValue = cvDeadband
+    varValue = settings.cvDeadband
     varUnit = "V"
     varType = "CV Dband"
   elseif (varSel == 6) then -- terminate charge/current
-    varValue = tcDeadband
+    varValue = settings.tcDeadband
     varUnit = "A"
     varType = "Chg Term Dband"
   else
@@ -54,17 +55,17 @@ function cfgDeadbandEntry(varSel)
   screen.popHint(string.format("%0.3f%s", varValue, varUnit), 1000)
   
   if (varSel == 1) then
-    pcDeadband = varValue
+    settings.pcDeadband = varValue
   elseif (varSel == 2) then
-    ccDeadbandNormal = varValue
+    settings.ccDeadbandNormal = varValue
   elseif (varSel == 3) then
-    ccDeadbandLow = varValue
+    settings.ccDeadbandLow = varValue
   elseif (varSel == 4) then
-    ccDeadbandThreshold = varValue
+    settings.ccDeadbandThreshold = varValue
   elseif (varSel == 5) then
-    cvDeadband = varValue
+    settings.cvDeadband = varValue
   elseif (varSel == 6) then
-    tcDeadband = varValue
+    settings.tcDeadband = varValue
   else
     -- discard temporary variables
     varValue = nil
@@ -74,10 +75,10 @@ function cfgDeadbandEntry(varSel)
     collectgarbage("collect") -- clean up memory
     return
   end
-  if (chargeCurrent < ccDeadbandThreshold) then
-    ccDeadband = ccDeadbandLow
+  if (settings.chargeCurrent < settings.ccDeadbandThreshold) then
+    settings.ccDeadband = settings.ccDeadbandLow
   else
-    ccDeadband = ccDeadbandNormal
+    settings.ccDeadband = settings.ccDeadbandNormal
   end
   -- discard temporary variables
   varValue = nil

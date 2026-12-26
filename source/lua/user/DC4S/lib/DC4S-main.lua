@@ -1,6 +1,6 @@
 --[[DC4S: DingoCharge for Shizuku Platform (YK-Lab YK001, AVHzY CT-3, Power-Z KT002, ATORCH UT18, Helpers Lab XB001A) - Main Code
 Li-ion CC/CV Charger via USB-C PD PPS, by Jason Gin.
-https://github.com/ginbot86/DingoCharge-Shizuku November 16, 2021.
+https://github.com/ginbot86/DingoCharge-Shizuku February 1, 2026.
 
 Version history:
 1.0.0: Initial public release (2022-06-30).
@@ -71,65 +71,51 @@ Version history:
        Added a crash handler that will save a log and can print error information onscreen if desired (2026-01-30).
        Moved main code into a separate file; all new version changes will be recorded in DC4S-main.lua source (2026-01-30).
        Replaced main code with the crash handler to improve program robustness (2026-01-30).
-1.8.1: Fixed issue where very low termination currents (≤ termination deadband) would prevent CV termination from triggering (2026-01-31).]]
+1.8.1: Fixed issue where very low termination currents (≤ termination deadband) would prevent CV termination from triggering (2026-01-31).
+1.9.0: Split off charging wizard, compatibility checker, PDO validator and main loop code into separate files to further conserve resources (2026-02-01).
+       Revamped the compiler to use a unified tool with offline logging (2026-02-04).
+       Moved all user settings into a table for better organization (2026-02-08).
+       Migrated "require"-based library loads to new DingoCharge protected runtime-provided loadLibrary() function (2026-02-10).
+       Added an animation to the compatibility test wait screen (2026-02-10).
+       Added post-termination overvoltage clamp controls to the Advanced menu (2026-02-11).
+       Added 3.45Vpc charge voltage for LiFePO4 storage (2026-02-11).
+       Added ejection routine to default-setting code to conserve resources (2026-02-15).
+       Added interstitial "Starting charge...", "Saving data log..." and similar lines to the statusbar before performing operations that may pause the UI before charging begins (2026-02-16).
+       Added periodic data log flushing with a statusbar indicator (2026-02-16).
+       Added bold font support to the statusbar (2026-02-17).
+       Fixed corner case that would cause low termination currents to not trigger a termination and cause a safety timer timeout (2026-04-12).
+       Added retry support to the initial PPS request (2026-12-12).
+       Improved compatibility with PD3.1 EPR-capable hardware (2026-12-25).
+       Refactored the configuration checker for better readability and maintainability (2026-12-25).]]
 
 scriptVerMajor = 1
-scriptVerMinor = 8
-scriptPatchVer = 1
+scriptVerMinor = 9
+scriptPatchVer = 0
 
 function main() -- Main program code is now stored in its own file as of version 1.8.0
-  -- Default settings are stored in a separate file:
-  require "lua/user/DC4S/UserDefaults-DC4S"
+  -- Initialization code is now stored in its own file in the "DC4S/lib" subfolder as of version 1.9.0
+  loadLibrary("lua/user/DC4S/lib/DC4S-initProgram")
+  initProgram()
 
   -- Configuration tools and other libraries are now stored in their own files in the "DC4S/lib" subfolder as of version 1.4.0
-  require "lua/user/DC4S/lib/DC4S-libUtils"
-
-  -- Start of script
-
-  resetAllDefaults()
-
-  require "lua/user/DC4S/lib/DC4S-checkConfigs"
-  local isConfigValid, configError = checkConfigs() -- check if configuration is valid
-  if not isConfigValid then
-    error("Initial configuration check failed:\n" .. configError)
-  end
-  isConfigValid = nil
-  configError = nil
-
-  if (fastChgTrig.open() ~= fastChgTrig.OK) then -- check fastChgTrig at startup so the user isn't surprised after going through much of the charger setup only to end up at an error
-    if isSystemSoundsEnabled then
-      buzzer.system(sysSound.alarm)
-    end
-    screen.showDialog("Startup Failed", "Unable to open the\nfastChgTrig module!\nTry power cycling\nor rebooting tester", 5000, true, color.red)
-    error("fastChgTrig.open() failed")
-  end
-  fastChgTrig.close()
-
-  if isSystemSoundsEnabled then
-    buzzer.system(sysSound.started)
-  end
-
-  screen.clear()
-
-  screen.popHint(string.format("DingoCharge v%d.%d", scriptVerMajor, scriptVerMinor), 1000)
-
-  collectgarbage("collect") -- clean up memory after all configs loaded
-
+  loadLibrary("lua/user/DC4S/lib/DC4S-libUtils")
+  
+  -- Main Menu
   while true do
     screen.clear()
-    mainMenuSel = screen.popMenu({"Charger Setup...", "Start Charging", "Advanced...", "About", "Exit", "Reboot"})
+    local mainMenuSel = screen.popMenu({"Charger Setup...", "Start Charging", "Advanced...", "About", "Exit", "Reboot"})
     screen.clear()
 
     if mainMenuSel == 0 then
-      require "lua/user/DC4S/lib/DC4S-chargerSetup" -- load on demand; will unload when function terminates
+      loadLibrary("lua/user/DC4S/lib/DC4S-chargerSetup") -- load on demand; will unload when function terminates
       chargerSetup()
     elseif mainMenuSel == 1 then
-      if screen.popYesOrNo(string.format("Start charging?\nVoltage: %.3fV\nCurrent: %.3fA\nTerm: %.2fC/%.3fA", (voltsPerCell * numCells), chargeCurrent, termCRate, (chargeCurrent * termCRate)), color.lightGreen) then
-        require "lua/user/DC4S/lib/DC4S-startCharging"
+      if screen.popYesOrNo(string.format("Start charging?\nVoltage: %.3fV\nCurrent: %.3fA\nTerm: %.2fC/%.3fA", (settings.voltsPerCell * settings.numCells), settings.chargeCurrent, settings.termCRate, (settings.chargeCurrent * settings.termCRate)), color.lightGreen) then
+        loadLibrary("lua/user/DC4S/lib/DC4S-startCharging")
         startCharging()
       end
     elseif mainMenuSel == 2 then
-      require "lua/user/DC4S/lib/DC4S-advancedMenu"
+      loadLibrary("lua/user/DC4S/lib/DC4S-advancedMenu")
       advancedMenu()
     elseif mainMenuSel == 3 then
       if (screen.popMenu({"<       Main Menu       ", "DingoCharge for Shizuku", "github.com/ginbot86[...]", "/DingoCharge-Shizuku","(C) Jason Gin 2021-2026", string.format("Version: v%d.%d.%d", scriptVerMajor, scriptVerMinor, scriptPatchVer), ":3"}) == 6) then

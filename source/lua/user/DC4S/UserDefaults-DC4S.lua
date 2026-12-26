@@ -3,9 +3,12 @@ https://github.com/ginbot86/DingoCharge-Shizuku November 16, 2021.
 
 Version history is removed from this file since version 1.7.0. See the main DingoCharge-Shizuku.lua source or the GitHub project page for detailed version information.]]
 
-configVerMajor = 1
-configVerMinor = 8
-configPatchVer = 1
+
+settings = settings or {} -- create a settings table if this is the first launch from the Lua Script Execute menu
+settings.configVerMajor = 1
+settings.configVerMinor = 9
+settings.configPatchVer = 0
+
 
 -- I guess this is easier than trying to build a configuration file parser...
 -- Note: as versions are updated, this file should be replaced with one from
@@ -28,10 +31,10 @@ function setDefaults()
   --   PPS PDOs of 3.3~5.9V work for 1S, 3.3~11V for 1-2S, 3.3~16V for 1-3S,
   --   3.3~21V for 1-5S, at least for typical Li-ion chemistries. A PPS minimum
   --   voltage of 5V is incompatible with 1S batteries.
-  numCells = 2
-  voltsPerCell = 4.2
-  chargeCurrent = 2
-  termCRate = 0.05
+  settings.numCells = 2
+  settings.voltsPerCell = 4.2
+  settings.chargeCurrent = 2
+  settings.termCRate = 0.05
 end
 
 function setPChgDefaults()
@@ -41,8 +44,8 @@ function setPChgDefaults()
   --   to constant-current mode.
   -- Precharge C rate = precharge current / charge current, assuming the normal
   --   charge current is 1C; see the above notes for more information.)
-  voltsPerCellPrecharge = 3
-  prechargeCRate = 0.05
+  settings.voltsPerCellPrecharge = 3
+  settings.prechargeCRate = 0.05
 end
 
 -- *** Advanced settings below. There is no need to change these settings under
@@ -52,7 +55,7 @@ end
 function setRefreshDefaults()
   -- Screen refresh interval will be limited to at least this value, but may be
   --   slower depending on system processing load.
-  refreshInterval = 100 -- milliseconds per frame
+  settings.refreshInterval = 100 -- milliseconds per frame
 end
 
 function setDeadbandDefaults()
@@ -68,18 +71,18 @@ function setDeadbandDefaults()
   --   maximum reported voltage (in testing, 3 of 3 "21V" capable adapters only
   --   produced 19.95V~20.5V, preventing use with 5S Li-ion packs unless 
   --   4V/cell is selected).
-  pcDeadband = 0.01 -- Amps, precharge mode
-  ccDeadbandNormal = 0.025 -- Amps, constant-current mode
-  ccDeadbandLow = 0.01 -- Amps, constant-current mode for lower currents
-  ccDeadbandThreshold = 0.2 -- Amps, use low deadband if current < threshold
-  cvDeadband = 0.01 -- Volts, constant-voltage mode
-  tcDeadband = 0.01 -- Amps, end-of-charge mode
+  settings.pcDeadband = 0.01 -- Amps, precharge mode
+  settings.ccDeadbandNormal = 0.025 -- Amps, constant-current mode
+  settings.ccDeadbandLow = 0.01 -- Amps, constant-current mode for lower currents
+  settings.ccDeadbandThreshold = 0.2 -- Amps, use low deadband if current < threshold
+  settings.cvDeadband = 0.01 -- Volts, constant-voltage mode
+  settings.tcDeadband = 0.01 -- Amps, end-of-charge mode
   
   -- CAUTION: Do not change the rest of the code in this function.
-  if (chargeCurrent < ccDeadbandThreshold) then
-    ccDeadband = ccDeadbandLow
+  if (settings.chargeCurrent < settings.ccDeadbandThreshold) then
+    settings.ccDeadband = settings.ccDeadbandLow
   else
-    ccDeadband = ccDeadbandNormal
+    settings.ccDeadband = settings.ccDeadbandNormal
   end
 end
 
@@ -89,17 +92,17 @@ function setAggressiveGcDefaults()
   --   iteration. (Yes, this is a pretty blunt approach, but it works and it
   --   keeps the system stable...)
   -- Note: Although the option is provided to disable this behaviour, doing
-  --   so will severely impact stability (the system will likely hang, or crash
+  --   so will severely impact stability (the system could hang, or crash
   --   with an out-of-memory dialog within minutes or hours when running the
   --   main charging/UI loop).
-  aggressiveGcThreshold = 16384 -- bytes, set to 0 to disable (NOT RECOMMENDED!)
+  settings.aggressiveGcThreshold = 32768 -- bytes, set to 0 to disable (NOT RECOMMENDED!)
 end
 
 function setSystemSoundDefaults()
   -- The Shizuku sound API is used to sound a beep on the splash screen, if a
   --   PD request fails, and when charging is finished (transition from CV to
   --   TC charge stage).
-  isSystemSoundsEnabled = true
+  settings.isSystemSoundsEnabled = true
 end
 
 function setCableResistanceDefaults()
@@ -112,7 +115,7 @@ function setCableResistanceDefaults()
   --   as it poses a risk of damaging the battery through overvoltage. A safe
   --   value is about half of the calculated downstream resistance:
   --   cableResistance = (Vbus_meter - Vbat) / Icharge
-  cableResistance = 0 -- ohms
+  settings.cableResistance = 0 -- ohms
 end
 
 function setCcFallbackDefaults()
@@ -120,14 +123,14 @@ function setCcFallbackDefaults()
   --   stage moves from constant-current (CC) to constant-voltage (CV) mode. If
   --   the current flow exceeds (ccFallbackRate * chargeCurrent) then the stage
   --   is sent back to CC mode from CV mode.
-  ccFallbackRate = 1.1
+  settings.ccFallbackRate = 1.1
 end
 
 function setTemperatureDisplayDefaults()
   -- During charging, DingoCharge displays the system temperature in the
   --   MiscInfo section. The Lua API provides temperature in Celsius, but this
   --   can be converted to Fahrenheit for locales that use it (e.g. USA).
-  isTempDisplayF = false
+  settings.isTempDisplayF = false
 end
 
 function setExternalTemperatureDefaults()
@@ -142,25 +145,25 @@ function setExternalTemperatureDefaults()
   --   (0 to 3.3V). The TMP35/LM35/TMP37 will be unable to provide negative
   --   temperature readings, and therefore will not be able to trigger the
   --   undertemperature protection features.
-  isExternalTemperatureEnabled = false -- false disables all temperature protections
-  externalTemperatureOffsetVoltage = -0.5 -- 0V for TMP35/TMP37, -0.5V for TMP36, -2.7315 for LM135/LM235/LM335
-  externalTemperatureGain = 100 -- 100x for 10mV/degC (TMP35, TMP36), 50x for 20mV/degC (TMP37)
+  settings.isExternalTemperatureEnabled = false -- false disables all temperature protections
+  settings.externalTemperatureOffsetVoltage = -0.5 -- 0V for TMP35/TMP37, -0.5V for TMP36, -2.7315 for LM135/LM235/LM335
+  settings.externalTemperatureGain = 100 -- 100x for 10mV/degC (TMP35, TMP36), 50x for 20mV/degC (TMP37)
 
-  temperatureProtectionHysteresisC = 10 -- temperature must cool down/warm up past the protection threshold before charge resumes
-  isOvertemperatureEnabled = true -- only if isExternalTemperatureEnabled is true
-  isOvertemperatureRecoveryEnabled = true
-  overtemperatureThresholdC = 50 -- if external temperature is greater than this value, stop charging
+  settings.temperatureProtectionHysteresisC = 10 -- temperature must cool down/warm up past the protection threshold before charge resumes
+  settings.isOvertemperatureEnabled = true -- only if isExternalTemperatureEnabled is true
+  settings.isOvertemperatureRecoveryEnabled = true
+  settings.overtemperatureThresholdC = 50 -- if external temperature is greater than this value, stop charging
   
-  isUndertemperatureEnabled = true -- only if isExternalTemperatureEnabled is true
-  isUndertemperatureRecoveryEnabled = true
-  undertemperatureThresholdC = 0 -- if external temperature is less than this value, stop charging
+  settings.isUndertemperatureEnabled = true -- only if isExternalTemperatureEnabled is true
+  settings.isUndertemperatureRecoveryEnabled = true
+  settings.undertemperatureThresholdC = 0 -- if external temperature is less than this value, stop charging
 end
 
 function setTimeLimitDefaults()
   -- The algorithm can stop charging if the process takes too long. Setting the
   --   time limit to 0 will disable timeout protection, as will setting the
   --   charge termination rate to 0.
-  timeLimitHours = 24 -- set to 0 to disable
+  settings.timeLimitHours = 24 -- set to 0 to disable
 end
 
 function setWaitForBatteryDefaults()
@@ -168,7 +171,28 @@ function setWaitForBatteryDefaults()
   --   beginning its current ramp-up. The timeout value allows a battery that
   --   is overdischarged (BMS in undervoltage lockout) to be charged even if
   --   it does not present any voltage on its terminals.
-  waitForBatteryTimeout = 15 -- seconds; set to 0 to disable (start charging immediately, not recommended)
+  settings.waitForBatteryTimeout = 15 -- seconds; set to 0 to disable (start charging immediately, not recommended)
+end
+
+function setDataLogDefaults()
+  -- DingoCharge can log the session data to a log file at a preset interval while charging.
+  settings.dataLogInterval = 10 -- seconds; set to 0 to disable
+  settings.logFlushInterval = 300 -- seconds; set to 0 to disable
+  settings.dataLogFileName = "DC4S-DataLog.csv" -- written to root of the Shizuku disk
+  settings.settingsDumpFileName = "DC4S-LastSettings.txt" -- written to root of the Shizuku disk
+end
+
+function setClampVpcDefaults()
+  -- Because the Shizuku platform has no internal power switch, it cannot physically
+  --   disconnect power from the battery after charging; rather, it uses "soft termination"
+  --   to minimize current flow, following the battery voltage as it relaxes to within the
+  --   TC deadband (default +/- 10mA). For safety, if the voltage on the battery pack from
+  --   drifts upwards past the configured charging voltage plus a certain per-cell voltage
+  --   level, the charge regulation algorithm will force the voltage down slightly to
+  --   ensure the battery cannot enter an unsafe overvoltage condition.
+  -- Typical industry specification sheets for Li-ion cells specify a normal voltage range
+  --   of +/- 50mV/cell (or 0.05V/cell) relative to the specified charging voltage.
+  settings.clampVpc = 0.04 -- volts per cell
 end
 
 function resetAllDefaults()
@@ -187,4 +211,30 @@ function resetAllDefaults()
   setExternalTemperatureDefaults()
   setTimeLimitDefaults()
   setWaitForBatteryDefaults()
+  setDataLogDefaults()
+  setClampVpcDefaults()
+end
+
+function ejectDefaults()
+  -- This function is called after a default setting is applied. All of the
+  --   referenced functions above must be nil'd here to ensure all functions
+  --   used to reset defaults are removed from memory to conserve resources.
+  setDefaults = nil
+  setPChgDefaults = nil
+  setRefreshDefaults = nil
+  setDeadbandDefaults = nil
+  setAggressiveGcDefaults = nil
+  setSystemSoundDefaults = nil
+  setCableResistanceDefaults = nil
+  setCcFallbackDefaults = nil
+  setTemperatureDisplayDefaults = nil
+  setExternalTemperatureDefaults = nil
+  setTimeLimitDefaults = nil
+  setWaitForBatteryDefaults = nil
+  setDataLogDefaults = nil
+  setClampVpcDefaults = nil
+  
+  resetAllDefaults = nil
+  ejectDefaults = nil
+  collectgarbage("collect")
 end
