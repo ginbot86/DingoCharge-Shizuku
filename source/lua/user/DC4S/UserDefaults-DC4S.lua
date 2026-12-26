@@ -7,7 +7,7 @@ Version history is removed from this file since version 1.7.0. See the main Ding
 settings = settings or {} -- create a settings table if this is the first launch from the Lua Script Execute menu
 settings.configVerMajor = 1
 settings.configVerMinor = 9
-settings.configPatchVer = 0
+settings.configPatchVer = 1
 
 
 -- I guess this is easier than trying to build a configuration file parser...
